@@ -1,0 +1,199 @@
+<template>
+  <div class="rateschart">
+    <div class="title">
+      <span>
+        <img src="@/assets/kbss/titleImg.png" alt="" />
+        <span>产量达成率趋势</span>
+      </span>
+      <span>
+        <el-button
+          type="text"
+          icon="el-icon-s-tools"
+          @click="onEdit()"
+        ></el-button>
+      </span>
+    </div>
+    <div class="search">
+      <el-radio-group v-model="radio" @change="radioChange()">
+        <el-radio-button label="week">本周</el-radio-button>
+        <el-radio-button label="month">本月</el-radio-button>
+        <el-radio-button label="year">本年</el-radio-button>
+      </el-radio-group>
+      <el-date-picker
+        v-model="calendar"
+        type="daterange"
+        range-separator="至"
+        start-placeholder="开始日期"
+        end-placeholder="结束日期"
+        style="width: 200px"
+        @change="calendarChange()"
+        value-format="yyyy-MM-dd HH:mm:ss"
+      ></el-date-picker>
+    </div>
+    <div class="line-wrap" ref="charts"></div>
+    <el-dialog
+      :visible.sync="visible"
+      title="选择机种"
+      :before-close="handleClose"
+      width="500px"
+      append-to-body
+    >
+      <Edit @close="handleClose" ref="editsVue" />
+    </el-dialog>
+  </div>
+</template>
+<script>
+  import * as echarts from 'echarts'
+  import Edit from './rateschartEdit.vue'
+  import { productionAttainmentRateTrend } from '@/api/andon/kbss'
+  export default {
+    components: {
+      Edit
+    },
+    data() {
+      return {
+        radio: 'week',
+        calendar: '',
+        chartLine: null,
+        data: [],
+        visible: false,
+        chartData: []
+      }
+    },
+    mounted() {
+      this.drawLineChart()
+    },
+    methods: {
+      drawLineChart() {
+        this.chartLine = echarts.init(this.$refs.charts) // 基于准备好的dom，初始化echarts实例
+
+        let option = {
+          tooltip: {
+            trigger: 'axis'
+          },
+          legend: {
+            data: []
+          },
+          grid: {
+            left: '1%',
+            right: '4%',
+            bottom: '5%',
+            containLabel: true
+          },
+          xAxis: {
+            type: 'category',
+            boundaryGap: false,
+            data: []
+          },
+          yAxis: {
+            type: 'value',
+            splitLine: {
+              lineStyle: {
+                type: 'dashed'
+              }
+            }
+          },
+          series: [
+            {
+              name: '1',
+              type: 'line',
+              data: []
+            }
+          ]
+        }
+        let data = {
+          machineTypeId: this.machineTypeId,
+          timeQueryType: this.radio
+        }
+        if (this.calendar && this.calendar.length > 0) {
+          data.startTime = this.calendar[0]
+          data.endTime = this.calendar[1]
+        }
+        productionAttainmentRateTrend(data).then((res) => {
+          this.chartData = res.data
+          let chartData = res.data
+          chartData.forEach((item) => {
+            option.legend.data.push(item.name)
+            option.xAxis.data = item.date
+            option.series.push({
+              name: item.name,
+              type: 'line',
+              data: item.value
+            })
+          })
+
+          this.chartLine.setOption(option)
+        })
+        // 使用刚指定的配置项和数据显示图表
+      },
+      radioChange() {
+        this.calendar = []
+        this.drawLineChart()
+      },
+      calendarChange() {
+        if (this.calendar) {
+          this.radio = 'calendar'
+        } else {
+          this.radio = 'week'
+        }
+        this.drawLineChart()
+      },
+      onEdit() {
+        this.visible = true
+        setTimeout(() => {
+          this.$refs.editsVue.getMachuineData(this.chartData)
+        })
+      },
+      handleClose() {
+        this.drawLineChart()
+        this.visible = false
+      }
+    }
+  }
+</script>
+<style lang="scss" scoped>
+  .rateschart {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .title {
+    align-items: center;
+    color: #4f4f4f;
+    font-size: 16px;
+    padding: 17px 0;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    span:nth-child(1) {
+      display: flex;
+      align-items: center;
+    }
+    img {
+      width: 30px;
+      height: 30px;
+      margin-right: 10px;
+    }
+    button {
+      font-size: 20px;
+      color: #000000;
+    }
+  }
+  .search {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    .el-input__icon {
+      display: none !important;
+    }
+  }
+  .line-wrap {
+    flex: 1;
+  }
+</style>
+<style>
+  .search .el-icon-date {
+    display: none !important;
+  }
+</style>
